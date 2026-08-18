@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Heating Curve Simulator - Universidad de América</title>
+    
+    <!-- Loading Tailwind CSS with institutional colors configuration -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        uam: {
+                            red: '#8A1538',   /* Carmine Red / U. América Burgundy */
+                            gold: '#D4AF37',  /* Institutional Gold */
+                            blue: '#0B2341',  /* Dark Blue for contrast */
+                            light: '#F8F9FA'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Merriweather', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Chart.js for interactive plotting -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- MathJax for professional LaTeX equation rendering -->
+    <script>
+        MathJax = {
+            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Merriweather:ital,wght@0,300;0,700;1,300&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f0f2f5; }
+        .font-serif { font-family: 'Merriweather', serif; }
+        .transition-all { transition-property: all; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1); transition-duration: 300ms; }
+        
+        /* Custom styles for inputs */
+        .input-academic {
+            @apply w-full bg-white border border-slate-300 text-slate-800 rounded-md p-2 text-sm focus:ring-2 focus:ring-uam-gold focus:border-uam-gold shadow-sm transition-all;
+        }
+        .label-academic {
+            @apply block text-xs font-bold text-uam-blue mb-1 uppercase tracking-wide;
+        }
+        
+        /* Hide arrows from numeric inputs for a cleaner look */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 flex flex-col items-center">
+
+    <!-- Institutional Header -->
+    <header class="w-full max-w-7xl mb-8 bg-white rounded-2xl shadow-xl overflow-hidden border-t-8 border-uam-red">
+        <div class="p-8 md:p-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 relative">
+            <!-- Subtle background pattern -->
+            <div class="absolute top-0 right-0 w-64 h-64 bg-uam-gold opacity-5 rounded-full -translate-y-1/2 translate-x-1/4 pointer-events-none"></div>
+            
+            <div class="z-10 flex-1">
+                <div class="flex items-center gap-3 mb-2">
+                    <span class="bg-uam-blue text-white text-xs font-bold px-3 py-1 rounded-full tracking-widest">ENGINEERING</span>
+                    <span class="text-uam-red font-bold text-sm">THERMODYNAMICS</span>
+                </div>
+                <h1 class="text-3xl md:text-5xl font-extrabold text-uam-blue tracking-tight leading-tight mb-4">
+                    <span class="text-uam-red">Heating Curve</span> Simulator
+                </h1>
+                <p class="text-slate-600 md:text-lg max-w-3xl leading-relaxed">
+                    Dear student: Observe how added heat ($Q$) affects temperature ($T$) and causes phase changes in a pure substance ($1\text{ kg}$ basis).
+                </p>
+            </div>
+            
+            <div class="z-10 md:text-right border-l-4 md:border-l-0 md:border-r-4 border-uam-gold pl-4 md:pl-0 md:pr-4 py-2 bg-slate-50 md:bg-transparent rounded-r-lg md:rounded-none w-full md:w-auto">
+                <p class="text-xs text-slate-500 uppercase tracking-widest font-bold mb-1">Professor </p>
+                <p class="text-xl md:text-2xl text-uam-blue font-bold font-serif italic">Ph. D. Juan Sandoval Herrera</p>
+                <div class="mt-2 flex items-center md:justify-end gap-2 text-xs font-semibold text-uam-gold">
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                    <span>2026</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="w-full max-w-7xl grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        <!-- LEFT PANEL: Parameters -->
+        <div class="lg:col-span-4 bg-white rounded-2xl shadow-xl p-6 md:p-8 flex flex-col space-y-6 border border-slate-100 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-uam-blue via-uam-red to-uam-gold"></div>
+            
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h2 class="text-xl font-bold text-uam-blue flex items-center gap-2">
+                    <svg class="w-5 h-5 text-uam-red" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+                    State Parameters
+                </h2>
+            </div>
+            
+            <!-- Substance Selector -->
+            <div>
+                <label class="label-academic">Pure Substance</label>
+                <select id="substanceSelector" class="input-academic bg-slate-50 border-slate-300 text-uam-blue font-semibold text-base py-3">
+                    <option value="water">Water (H₂O)</option>
+                    <option value="ethanol">Ethanol (C₂H₆O)</option>
+                    <option value="r134a">Refrigerant R-134a</option>
+                    <option value="air">Air (at 1 atm)</option>
+                    <option value="custom">Custom Substance</option>
+                </select>
+            </div>
+
+            <div id="customInputs" class="space-y-5 opacity-60 pointer-events-none transition-all duration-500 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="label-academic" title="Melting Temperature">Melting T. ($T_{m}$)</label>
+                        <div class="relative">
+                            <input type="number" id="tMelting" class="input-academic pr-8" value="0">
+                            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">°C</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="label-academic" title="Boiling / Saturation Temperature">Boiling T. ($T_{b}$)</label>
+                        <div class="relative">
+                            <input type="number" id="tBoiling" class="input-academic pr-8" value="100">
+                            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">°C</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="label-academic flex justify-between">
+                        <span>Specific Heat ($C_p$)</span>
+                        <span class="text-[10px] text-slate-400 font-normal mt-0.5">kJ/(kg·°C)</span>
+                    </label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div class="relative group">
+                            <input type="number" step="0.1" id="cpSolid" class="input-academic text-center px-1" value="2.1" title="Solid">
+                            <div class="absolute -top-2 left-1/2 -translate-x-1/2 bg-white px-1 text-[9px] font-bold text-slate-500">Solid</div>
+                        </div>
+                        <div class="relative">
+                            <input type="number" step="0.1" id="cpLiquid" class="input-academic text-center px-1 border-uam-blue" value="4.18" title="Liquid">
+                            <div class="absolute -top-2 left-1/2 -translate-x-1/2 bg-white px-1 text-[9px] font-bold text-uam-blue">Liquid</div>
+                        </div>
+                        <div class="relative">
+                            <input type="number" step="0.1" id="cpVapor" class="input-academic text-center px-1" value="2.0" title="Vapor">
+                            <div class="absolute -top-2 left-1/2 -translate-x-1/2 bg-white px-1 text-[9px] font-bold text-slate-500">Vapor</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="label-academic flex justify-between">
+                        <span>Latent Heat ($L$)</span>
+                        <span class="text-[10px] text-slate-400 font-normal mt-0.5">kJ/kg</span>
+                    </label>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="relative">
+                            <input type="number" id="lFusion" class="input-academic pl-8" value="334">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-uam-gold">$L_f$</span>
+                        </div>
+                        <div class="relative">
+                            <input type="number" id="lVaporization" class="input-academic pl-8" value="2260">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-uam-gold">$L_v$</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Experiment Parameters -->
+            <div class="border-t border-slate-100 pt-5 space-y-5">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-blue-50 p-3 rounded-lg border border-blue-100">
+                        <label class="label-academic text-blue-800">Initial T. ($T_1$)</label>
+                        <div class="relative mt-1">
+                            <input type="number" id="tInitial" class="input-academic bg-white border-blue-200 text-blue-900 font-bold" value="-20">
+                            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-blue-400">°C</span>
+                        </div>
+                    </div>
+                    <div class="bg-red-50 p-3 rounded-lg border border-red-100">
+                        <label class="label-academic text-red-800">Final T. ($T_2$)</label>
+                        <div class="relative mt-1">
+                            <input type="number" id="tFinal" class="input-academic bg-white border-red-200 text-red-900 font-bold" value="150">
+                            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-red-400">°C</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <button id="startBtn" class="w-full bg-uam-red hover:bg-[#6b101f] text-white font-bold py-4 px-4 rounded-xl shadow-[0_4px_14px_0_rgba(138,21,56,0.39)] hover:shadow-[0_6px_20px_rgba(138,21,56,0.23)] transition-all flex justify-center items-center gap-3 text-lg">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    Start Simulation
+                </button>
+            </div>
+        </div>
+
+        <!-- RIGHT PANEL: Chart and Indicators -->
+        <div class="lg:col-span-8 flex flex-col gap-6">
+            
+            <!-- Live State Indicator -->
+            <div class="bg-white rounded-2xl shadow-xl p-6 flex flex-col md:flex-row items-center justify-between border border-slate-100 relative overflow-hidden">
+                <div class="absolute left-0 top-0 bottom-0 w-2 bg-uam-blue"></div>
+                <div class="mb-4 md:mb-0 pl-4 w-full md:w-auto">
+                    <h3 class="text-xs uppercase font-bold text-uam-blue tracking-widest mb-1">Current Thermodynamic State</h3>
+                    <div id="statusBadge" class="mt-1 text-2xl md:text-3xl font-extrabold text-slate-300 transition-colors duration-300">Waiting to start...</div>
+                    <div id="temperatureDisplay" class="text-sm md:text-base text-slate-600 font-mono mt-2 bg-slate-50 inline-block px-3 py-1 rounded-md border border-slate-200">
+                        $T = -- \text{ °C} \quad | \quad Q = -- \text{ kJ}$
+                    </div>
+                </div>
+                
+                <!-- Heat Type Indicators -->
+                <div class="flex gap-4 mt-2 md:mt-0 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                    <div id="sensibleBox" class="flex flex-col items-center opacity-30 transition-all duration-300 px-2">
+                        <div class="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center border-2 border-uam-red shadow-inner">
+                            <svg class="w-6 h-6 text-uam-red" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                        </div>
+                        <span class="text-[10px] font-bold text-uam-red mt-2 uppercase tracking-wide">Sensible Heat</span>
+                        <span class="text-[9px] text-slate-400">($\Delta T \neq 0$)</span>
+                    </div>
+                    <div class="w-px bg-slate-200"></div>
+                    <div id="latentBox" class="flex flex-col items-center opacity-30 transition-all duration-300 px-2">
+                        <div class="w-12 h-12 rounded-full bg-yellow-100 flex items-center justify-center border-2 border-uam-gold shadow-inner">
+                            <svg class="w-6 h-6 text-uam-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+                        </div>
+                        <span class="text-[10px] font-bold text-uam-gold mt-2 uppercase tracking-wide">Latent Heat</span>
+                        <span class="text-[9px] text-slate-400">($\Delta T = 0$)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chart Container -->
+            <div class="bg-white rounded-2xl shadow-xl p-4 md:p-6 h-[400px] md:h-[550px] border border-slate-100 relative flex-grow flex flex-col">
+                <div class="absolute top-4 right-6 flex items-center gap-2 z-10 bg-white/80 px-3 py-1 rounded-full backdrop-blur-sm border border-slate-100 shadow-sm">
+                    <span class="w-3 h-3 rounded-full bg-uam-red"></span>
+                    <span class="text-xs font-bold text-slate-600">Constant Pressure Process</span>
+                </div>
+                <div class="flex-grow relative w-full h-full">
+                    <canvas id="heatingChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Substance properties database (for 1 kg)
+        // Temperatures in °C, Cp in kJ/(kg*°C), L in kJ/kg
+        // t0 and tf define an ideal temperature window to see all three phases
+        const db = {
+            water: {
+                name: "Water",
+                tm: 0, tb: 100,
+                cps: 2.108, cpl: 4.184, cpg: 1.996,
+                lf: 334, lv: 2260,
+                t0: -20, tf: 150
+            },
+            ethanol: {
+                name: "Ethanol",
+                tm: -114.1, tb: 78.3,
+                cps: 0.97, cpl: 2.44, cpg: 1.42,
+                lf: 109, lv: 838,
+                t0: -130, tf: 120
+            },
+            r134a: {
+                name: "R-134a",
+                tm: -103.3, tb: -26.1,
+                cps: 0.90, cpl: 1.425, cpg: 0.851,
+                lf: 110.1, lv: 216.9,
+                t0: -120, tf: 20
+            },
+            air: {
+                name: "Air (1 atm)",
+                tm: -213.4, tb: -194.3,
+                cps: 1.55, cpl: 1.95, cpg: 1.005,
+                lf: 26.0, lv: 199.1,
+                t0: -230, tf: -150
+            }
+        };
+
+        const selector = document.getElementById('substanceSelector');
+        const customInputs = document.getElementById('customInputs');
+        const startBtn = document.getElementById('startBtn');
+        const statusBadge = document.getElementById('statusBadge');
+        const tempDisplay = document.getElementById('temperatureDisplay');
+        const sensibleBox = document.getElementById('sensibleBox');
+        const latentBox = document.getElementById('latentBox');
+
+        let chart;
+        let animationInterval;
+        let fullDataPoints = [];
+        let currentDrawIndex = 0;
+
+        // Interface configuration based on the selected substance
+        selector.addEventListener('change', (e) => {
+            const val = e.target.value;
+            if (val === 'custom') {
+                customInputs.classList.remove('opacity-60', 'pointer-events-none');
+                customInputs.classList.add('shadow-md', 'border-uam-blue');
+            } else {
+                customInputs.classList.add('opacity-60', 'pointer-events-none');
+                customInputs.classList.remove('shadow-md', 'border-uam-blue');
+                loadSubstanceToInputs(db[val]);
+            }
+        });
+
+        function loadSubstanceToInputs(substance) {
+            document.getElementById('tMelting').value = substance.tm;
+            document.getElementById('tBoiling').value = substance.tb;
+            document.getElementById('cpSolid').value = substance.cps;
+            document.getElementById('cpLiquid').value = substance.cpl;
+            document.getElementById('cpVapor').value = substance.cpg;
+            document.getElementById('lFusion').value = substance.lf;
+            document.getElementById('lVaporization').value = substance.lv;
+            
+            // Automatic suggestion of initial and final temperatures to frame the chart
+            if (substance.t0 !== undefined) document.getElementById('tInitial').value = substance.t0;
+            if (substance.tf !== undefined) document.getElementById('tFinal').value = substance.tf;
+        }
+
+        // Load water by default
+        loadSubstanceToInputs(db.water);
+
+        // Initialize or clear the Chart.js graph
+        function initChart() {
+            const ctx = document.getElementById('heatingChart').getContext('2d');
+            if (chart) chart.destroy();
+
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    datasets: [{
+                        label: 'T vs Q Curve',
+                        data: [],
+                        borderColor: '#8A1538', // uam-red default
+                        backgroundColor: 'rgba(138, 21, 56, 0.05)',
+                        borderWidth: 4,
+                        pointRadius: 0,
+                        pointHitRadius: 15,
+                        fill: true,
+                        tension: 0.02,
+                        segment: {
+                            borderColor: ctx => {
+                                // Change color dynamically according to the phase in the segment
+                                if (!ctx.p0DataIndex) return '#8A1538';
+                                const pt = fullDataPoints[ctx.p0DataIndex];
+                                if (!pt) return '#8A1538';
+                                if (pt.isLatent) return '#D4AF37'; // Gold for latent heat
+                                if (pt.y < parseFloat(document.getElementById('tMelting').value)) return '#64748b'; // Gray (Solid)
+                                if (pt.y < parseFloat(document.getElementById('tBoiling').value)) return '#0B2341'; // Blue (Liquid)
+                                return '#8A1538'; // Red (Gas)
+                            }
+                        }
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false, 
+                    layout: { padding: { top: 20, right: 20 } },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            title: { display: true, text: 'Total Added Heat, Q (kJ)', font: { weight: 'bold', size: 14, family: 'Inter' }, color: '#0B2341' },
+                            grid: { color: '#f1f5f9' }
+                        },
+                        y: {
+                            title: { display: true, text: 'Temperature, T (°C)', font: { weight: 'bold', size: 14, family: 'Inter' }, color: '#0B2341' },
+                            grid: { color: '#f1f5f9' }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            backgroundColor: 'rgba(11, 35, 65, 0.9)',
+                            titleFont: { size: 13, family: 'Inter' },
+                            bodyFont: { size: 14, weight: 'bold', family: 'Inter' },
+                            padding: 12,
+                            callbacks: {
+                                label: function(context) {
+                                    const pt = fullDataPoints[context.dataIndex];
+                                    return [
+                                        `T: ${context.parsed.y.toFixed(1)} °C`,
+                                        `Q: ${context.parsed.x.toFixed(1)} kJ`,
+                                        `Phase: ${pt ? pt.phase : ''}`
+                                    ];
+                                }
+                            }
+                        },
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        function generateData() {
+            const tm = parseFloat(document.getElementById('tMelting').value);
+            const tb = parseFloat(document.getElementById('tBoiling').value);
+            const cps = parseFloat(document.getElementById('cpSolid').value);
+            const cpl = parseFloat(document.getElementById('cpLiquid').value);
+            const cpg = parseFloat(document.getElementById('cpVapor').value);
+            const lf = parseFloat(document.getElementById('lFusion').value);
+            const lv = parseFloat(document.getElementById('lVaporization').value);
+            let t0 = parseFloat(document.getElementById('tInitial').value);
+            let tf = parseFloat(document.getElementById('tFinal').value);
+
+            if (t0 >= tf) { showMessage("Error: The Final Temperature (T₂) must be strictly greater than the Initial (T₁)."); return null; }
+            if (tm >= tb) { showMessage("Physical Error: The Boiling Temperature must be greater than the Melting Temperature."); return null; }
+
+            let Q = 0;
+            let currentT = t0;
+            const points = [];
+            
+            const dT = 1.5; 
+            const qStepMelt = lf / 25; 
+            const qStepBoil = lv / 50; 
+
+            points.push({x: Q, y: currentT, phase: getPhase(currentT, tm, tb, false), isLatent: false});
+
+            // Phase 1: Solid (Sensible Heat)
+            if (currentT < tm) {
+                while(currentT < tm && currentT < tf) {
+                    currentT = Math.min(currentT + dT, tm, tf);
+                    let stepQ = cps * (currentT - points[points.length-1].y);
+                    Q += stepQ;
+                    points.push({x: Q, y: currentT, phase: "Solid", isLatent: false});
+                }
+            }
+
+            // Phase 2: Fusion (Latent Heat)
+            if (currentT === tm && tf > tm) {
+                let meltQ = 0;
+                while (meltQ < lf) {
+                    meltQ += qStepMelt;
+                    if (meltQ > lf) meltQ = lf;
+                    let actualQ = Q + (qStepMelt > lf - meltQ + qStepMelt ? lf - (meltQ - qStepMelt) : qStepMelt);
+                    Q = actualQ;
+                    points.push({x: Q, y: currentT, phase: "Saturated S-L Mixture (Melting)", isLatent: true});
+                }
+            }
+
+            // Phase 3: Compressed Liquid (Sensible Heat)
+            if (currentT >= tm && currentT < tb && tf > tm) {
+                while(currentT < tb && currentT < tf) {
+                    let prevT = currentT;
+                    currentT = Math.min(currentT + dT, tb, tf);
+                    let stepQ = cpl * (currentT - prevT);
+                    Q += stepQ;
+                    points.push({x: Q, y: currentT, phase: "Compressed Liquid", isLatent: false});
+                }
+            }
+
+            // Phase 4: Boiling (Latent Heat)
+            if (currentT === tb && tf > tb) {
+                points[points.length-1].phase = "Saturated Liquid";
+                let boilQ = 0;
+                while (boilQ < lv) {
+                    boilQ += qStepBoil;
+                    if (boilQ > lv) boilQ = lv;
+                    let actualQ = Q + (qStepBoil > lv - boilQ + qStepBoil ? lv - (boilQ - qStepBoil) : qStepBoil);
+                    Q = actualQ;
+                    points.push({x: Q, y: currentT, phase: "Saturated L-V Mixture (Boiling)", isLatent: true});
+                }
+                points[points.length-1].phase = "Saturated Vapor";
+            }
+
+            // Phase 5: Superheated Vapor (Sensible Heat)
+            if (currentT >= tb && tf > tb) {
+                while(currentT < tf) {
+                    let prevT = currentT;
+                    currentT = Math.min(currentT + dT, tf);
+                    let stepQ = cpg * (currentT - prevT);
+                    Q += stepQ;
+                    points.push({x: Q, y: currentT, phase: "Superheated Vapor", isLatent: false});
+                }
+            }
+
+            return points;
+        }
+
+        function getPhase(t, tm, tb, isMeltOrBoil) {
+            if (isMeltOrBoil) return t === tm ? "Saturated S-L Mixture" : "Saturated L-V Mixture";
+            if (t < tm) return "Solid";
+            if (t === tm) return "Saturated Liquid / Solid";
+            if (t > tm && t < tb) return "Compressed Liquid";
+            if (t === tb) return "Saturated Vapor / Saturated Liquid";
+            return "Superheated Vapor";
+        }
+
+        function startSimulation() {
+            clearInterval(animationInterval);
+            
+            fullDataPoints = generateData();
+            if (!fullDataPoints) return;
+
+            initChart();
+            
+            const maxQ = fullDataPoints[fullDataPoints.length-1].x;
+            const minT = parseFloat(document.getElementById('tInitial').value);
+            const maxT = parseFloat(document.getElementById('tFinal').value);
+            
+            chart.options.scales.x.max = maxQ + (maxQ * 0.05);
+            chart.options.scales.y.min = minT - 15;
+            chart.options.scales.y.max = maxT + 15;
+            chart.update();
+
+            currentDrawIndex = 0;
+            startBtn.disabled = true;
+            startBtn.innerHTML = '<span class="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></span> <span class="ml-2">Calculating Thermodynamics...</span>';
+            startBtn.classList.remove('hover:bg-[#6b101f]');
+            startBtn.classList.add('opacity-90', 'cursor-not-allowed');
+
+            animationInterval = setInterval(() => {
+                if (currentDrawIndex >= fullDataPoints.length) {
+                    clearInterval(animationInterval);
+                    finishSimulation();
+                    return;
+                }
+
+                const point = fullDataPoints[currentDrawIndex];
+                chart.data.datasets[0].data.push({x: point.x, y: point.y});
+                chart.update();
+                updateDashboard(point);
+
+                currentDrawIndex++;
+            }, 25);
+        }
+
+        function updateDashboard(point) {
+            // Updating MathJax for T and Q requires regenerating the string and asking MathJax to render it.
+            // To maintain high animation performance (40 fps), we update the raw text.
+            tempDisplay.innerHTML = `<span class="font-bold text-uam-blue">T</span> = ${point.y.toFixed(1)} °C &nbsp;&nbsp;|&nbsp;&nbsp; <span class="font-bold text-uam-red">Q</span> = ${point.x.toFixed(1)} kJ`;
+            
+            statusBadge.innerText = point.phase;
+            statusBadge.className = "mt-1 text-2xl md:text-3xl font-extrabold transition-colors duration-300 ";
+            
+            if (point.phase.includes("Solid") && !point.phase.includes("Mixture")) statusBadge.classList.add("text-slate-600");
+            else if (point.phase.includes("Compressed")) statusBadge.classList.add("text-uam-blue");
+            else if (point.phase.includes("Superheated")) statusBadge.classList.add("text-uam-red");
+            else if (point.phase.includes("Saturated")) statusBadge.classList.add("text-uam-gold");
+
+            if (point.isLatent) {
+                latentBox.classList.remove("opacity-30");
+                latentBox.classList.add("opacity-100", "scale-105", "shadow-md");
+                sensibleBox.classList.remove("opacity-100", "scale-105", "shadow-md");
+                sensibleBox.classList.add("opacity-30");
+            } else {
+                sensibleBox.classList.remove("opacity-30");
+                sensibleBox.classList.add("opacity-100", "scale-105", "shadow-md");
+                latentBox.classList.remove("opacity-100", "scale-105", "shadow-md");
+                latentBox.classList.add("opacity-30");
+            }
+        }
+
+        function finishSimulation() {
+            startBtn.disabled = false;
+            startBtn.innerHTML = '<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg> Restart Simulation';
+            startBtn.classList.add('hover:bg-[#6b101f]');
+            startBtn.classList.remove('opacity-90', 'cursor-not-allowed');
+            
+            latentBox.classList.remove("opacity-100", "scale-105", "shadow-md"); latentBox.classList.add("opacity-30");
+            sensibleBox.classList.remove("opacity-100", "scale-105", "shadow-md"); sensibleBox.classList.add("opacity-30");
+            
+            // Final complete render with MathJax for static result text
+            tempDisplay.innerHTML = `\\( T = ${fullDataPoints[fullDataPoints.length-1].y.toFixed(1)} \\text{ °C} \\quad | \\quad Q_{total} = ${fullDataPoints[fullDataPoints.length-1].x.toFixed(1)} \\text{ kJ} \\)`;
+            MathJax.typesetPromise([tempDisplay]);
+        }
+
+        function showMessage(msg) {
+            const banner = document.createElement('div');
+            banner.className = "fixed top-6 left-1/2 transform -translate-x-1/2 bg-uam-red text-white px-8 py-4 rounded-xl shadow-2xl z-50 transition-opacity font-bold flex items-center gap-3";
+            banner.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg> ${msg}`;
+            document.body.appendChild(banner);
+            setTimeout(() => {
+                banner.classList.add("opacity-0");
+                setTimeout(() => banner.remove(), 300);
+            }, 4000);
+        }
+
+        initChart();
+        startBtn.addEventListener('click', startSimulation);
+
+    </script>
+</body>
+</html>
